@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#010207">
+  <meta name="description" content="Turn any photo or picture into thousands of full-colour glowing sky drones above a realistic city skyline with fireworks and Web Audio sound. 100% client-side, built by Ojus Wankhede using AI.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Drone Show Portrait — Interactive Sky Drone Visualizer">
+  <meta property="og:description" content="Drop any photo and watch thousands of glowing drones form your picture in the night sky with harbour reflections, fireworks, and synthesised audio.">
+  <meta property="og:url" content="https://drone-show-portrait-pi.vercel.app">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Drone Show Portrait">
+  <meta name="twitter:description" content="Turn any photo into a full-colour glowing drone show in your browser. Zero backend, 100% client-side.">
+  <title>Drone Show Portrait</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Full-screen animated night sky, drones, fireworks, and skyline -->
+  <canvas id="skyCanvas" aria-label="Animated Drone Show Portrait canvas"></canvas>
+
+  <!-- Global drag-and-drop highlight overlay -->
+  <div id="dropOverlay" class="drop-overlay" aria-hidden="true">
+    <div class="drop-card">
+      <svg class="icon icon-xl" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M19 7v2.99s-1.99.01-2 0V7h-3s.01-1.99 0-2h3V2h2v3h3v2h-3zm-3 4V8h-3V5H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8h-3zM5 19l3-4 2 3 3-4 4 5H5z"/>
+      </svg>
+      <p>Drop your photo anywhere to launch the drone show</p>
+    </div>
+  </div>
+
+  <!-- Welcome / Upload glassmorphism overlay -->
+  <main id="welcomeOverlay" class="welcome-overlay" role="dialog" aria-labelledby="appTitle">
+    <section class="welcome-card">
+      <div class="brand-badge">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2L9.5 8.5 3 11l6.5 2.5L12 20l2.5-6.5L21 11l-6.5-2.5L12 2zm0 4.8l1.2 3.2 3.2 1.2-3.2 1.2L12 15.6l-1.2-3.2L7.6 11.2l3.2-1.2L12 6.8z"/>
+        </svg>
+        <span>100% Client-Side</span>
+      </div>
+
+      <h1 id="appTitle">Drone Show Portrait</h1>
+      <p class="subtitle">
+        Transform any photo or portrait into thousands of full-colour glowing sky drones above an illuminated night skyline.
+      </p>
+
+      <div id="uploadZone" class="upload-zone" tabindex="0" role="button" aria-label="Choose or drop a photo">
+        <svg class="icon icon-lg upload-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 15v3H6v-3H4v3c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-3h-2zM7 9l1.41 1.41L11 7.83V16h2V7.83l2.59 2.58L17 9l-5-5-5 5z"/>
+        </svg>
+        <span class="upload-title">Drag &amp; drop a photo here</span>
+        <span class="upload-hint">or click to browse JPG, PNG, or WebP</span>
+        <button id="choosePhotoBtn" type="button" class="primary-btn">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
+          </svg>
+          <span>Choose a photo</span>
+        </button>
+      </div>
+
+      <div class="name-field">
+        <label for="nameInput">Display Name <span class="optional">(optional)</span></label>
+        <input
+          id="nameInput"
+          type="text"
+          maxlength="28"
+          autocomplete="off"
+          placeholder="e.g. ARIA or HAPPY BIRTHDAY"
+        >
+      </div>
+
+      <p id="welcomeError" class="welcome-error" role="alert" hidden></p>
+
+      <div class="welcome-actions" id="resumeRow" hidden>
+        <button id="resumeShowBtn" type="button" class="ghost-btn">
+          Return to current drone show
+        </button>
+      </div>
+
+      <p class="privacy-note">
+        Runs locally in your browser memory — no uploads, no servers, no external APIs.
+      </p>
+      <p class="credit-note">Built by Ojus Wankhede using AI</p>
+    </section>
+  </main>
+
+  <!-- Inline Name Editor Popover -->
+  <div id="namePopover" class="name-popover" hidden>
+    <form id="nameEditForm" class="name-popover-form">
+      <label for="inlineNameInput" class="sr-only">Update display name</label>
+      <input id="inlineNameInput" type="text" maxlength="28" placeholder="Sky text (optional)">
+      <button type="submit" class="mini-btn" title="Apply name">Apply</button>
+      <button id="cancelNameBtn" type="button" class="mini-btn secondary" title="Cancel">Cancel</button>
+    </form>
+  </div>
+
+  <!-- Processing / Feedback Pill -->
+  <div id="statusToast" class="status-toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Auto-hiding bottom control bar (Material Icons SVGs, Apache-2.0) -->
+  <nav id="controlBar" class="control-bar is-hidden" aria-label="Drone show controls">
+    <button id="btnNewPhoto" type="button" class="ctrl-btn" title="Choose another photo">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M19 7v2.99s-1.99.01-2 0V7h-3s.01-1.99 0-2h3V2h2v3h3v2h-3zm-3 4V8h-3V5H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8h-3zM5 19l3-4 2 3 3-4 4 5H5z"/>
+      </svg>
+      <span>New Photo</span>
+    </button>
+
+    <button id="btnEditName" type="button" class="ctrl-btn" title="Edit sky display name">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 4v3h5.5v12h3V7H19V4H5z"/>
+      </svg>
+      <span>Name</span>
+    </button>
+
+    <button id="btnReplay" type="button" class="ctrl-btn" title="Replay drone launch formation">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/>
+      </svg>
+      <span>Replay</span>
+    </button>
+
+    <button id="btnFireworks" type="button" class="ctrl-btn is-active" aria-pressed="true" title="Toggle fireworks">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/>
+      </svg>
+      <span>Fireworks</span>
+    </button>
+
+    <button id="btnSound" type="button" class="ctrl-btn is-active" aria-pressed="true" title="Toggle firecracker audio">
+      <svg id="iconSoundOn" class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+      </svg>
+      <svg id="iconSoundOff" class="icon" viewBox="0 0 24 24" aria-hidden="true" hidden>
+        <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+      </svg>
+      <span>Sound</span>
+    </button>
+
+    <button id="btnExport" type="button" class="ctrl-btn" title="Download PNG snapshot">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>
+      </svg>
+      <span>Export PNG</span>
+    </button>
+
+    <button id="btnHome" type="button" class="ctrl-btn" title="Open welcome screen">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+      </svg>
+      <span>Home</span>
+    </button>
+  </nav>
+
+  <!-- Hidden file input for local image selection -->
+  <input id="photoInput" type="file" accept="image/*" hidden>
+
+  <script src="drone-show.js"></script>
+</body>
+</html>
